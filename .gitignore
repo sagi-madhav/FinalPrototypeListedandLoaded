@@ -1,0 +1,14 @@
+node_modules/
+dist/
+test-results/
+playwright-report/
+*.local
+.vite/
+.npm-cache/
+*.tsbuildinfo
+
+# Local Claude configuration
+.claude/
+
+# Local Vercel project metadata
+.vercel/
