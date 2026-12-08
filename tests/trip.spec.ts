@@ -11,6 +11,54 @@ async function checkAisle(page: Page) {
 }
 async function advance(page: Page) { await page.getByRole('button', { name: /^NEXT:/ }).click(); }
 
+test('brand returns Home from regular and trip screens while preserving resumable progress', async ({ page }) => {
+  await page.goto('/');
+  const brand = page.getByRole('button', { name: 'Listed & Loaded home', exact: true });
+  for (const tile of [/Store Layout View map/, /Create List Create new/]) {
+    await page.getByRole('button', { name: tile }).click();
+    await brand.click();
+    await expect(page).toHaveURL(/#\/$/);
+    await expect(page.getByRole('heading', { name: /Good groceries/ })).toBeVisible();
+  }
+  await startTrip(page);
+  await page.getByRole('checkbox', { name: 'Apples', exact: true }).click();
+  await advance(page);
+  await page.getByRole('navigation').getByRole('button', { name: 'Map', exact: true }).click();
+  await brand.click();
+  await expect(page).toHaveURL(/#\/$/);
+  await expect(page.getByRole('button', { name: /Pick up where you left off/ })).toContainText('1/16');
+  await page.reload();
+  await expect(page).toHaveURL(/#\/$/);
+  await page.getByRole('button', { name: /Pick up where you left off/ }).click();
+  await expect(page).toHaveURL(/#\/trip\/stop\/meat\/map$/);
+  await expect(page.locator('.count-badge')).toHaveText('1/16');
+  await page.getByRole('navigation').getByRole('button', { name: 'Aisle view', exact: true }).click();
+  await page.getByRole('button', { name: 'View full list', exact: true }).click();
+  await expect(page.getByRole('checkbox', { name: 'Apples', exact: true })).toBeChecked();
+  await brand.click();
+  await expect(page).toHaveURL(/#\/$/);
+  await page.getByRole('button', { name: /Pick up where you left off/ }).click();
+  await page.getByRole('button', { name: 'End trip', exact: true }).click();
+  await brand.click();
+  await expect(page).toHaveURL(/#\/$/);
+  await expect(page.getByRole('button', { name: /Pick up where you left off/ })).toContainText('1/16');
+});
+
+test('brand pauses presenter autoplay when returning Home', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  await page.goto('/?demo=1');
+  await page.getByRole('button', { name: /^Autoplay trip/ }).click();
+  await expect(page.getByRole('heading', { name: 'Produce', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Listed & Loaded home', exact: true }).click();
+  await expect(page).toHaveURL(/#\/$/);
+  await expect(page.getByRole('button', { name: /^Autoplay trip/ })).toBeVisible();
+  const progress = await page.getByRole('button', { name: /Pick up where you left off/ }).textContent();
+  // Wait beyond one autoplay tick to catch an uncleared timer changing the trip.
+  await page.waitForTimeout(1400);
+  await expect(page.getByRole('button', { name: /Pick up where you left off/ })).toHaveText(progress!);
+  await expect(page).toHaveURL(/#\/$/);
+});
+
 test('Path A: import, route preview, 15/16 review, retain tahini', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
   await page.goto('/');

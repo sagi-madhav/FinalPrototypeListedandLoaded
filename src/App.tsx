@@ -92,6 +92,10 @@ export default function App() {
     update(s => ({ ...s, path: dest }), 'screen_view', dest);
     setSearch('');
   }, [update]);
+  const goHome = () => {
+    setAutoplay(false);
+    go('/');
+  };
   useEffect(() => {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch { /* Storage is optional. */ }
     const hash = `#${state.path}`;
@@ -337,7 +341,7 @@ export default function App() {
     {!demo && <div className="desktop-brand" aria-hidden="true"><span>LISTED & LOADED</span><span>A little less aisle.<br />A little more life.</span><span>THE SMARTER GROCERY RUN.</span></div>}
     <div className="phone-shell" onPointerDown={e => { if (!recording) return; const r = e.currentTarget.getBoundingClientRect(); setRipple({ x: e.clientX-r.left, y: e.clientY-r.top, key: Date.now() }); }}>
       <div className="phone-status" aria-hidden="true"><span>9:41</span><div><span className="signal-bars">▂▄▆</span><span>◒</span><span className="battery" /></div></div>
-      <header className="app-header">{path !== '/' ? <button className="back-button" aria-label="Go back" onClick={back}><ArrowLeft size={22} /></button> : <span className="brand-mark"><ShoppingCart size={21} strokeWidth={1.8} /></span>}<button className="wordmark" onClick={() => go(isTrip ? '/trip/review' : '/')} aria-label={isTrip ? 'Review trip' : 'Listed & Loaded home'}>{path !== '/' && <span className="brand-mark small"><ShoppingCart size={16} /></span>}Listed <span>&</span> Loaded</button><span className="header-pill">{isTrip ? 'IN STORE' : 'LET’S SHOP'}</span></header>
+      <header className="app-header">{path !== '/' ? <button className="back-button" aria-label="Go back" onClick={back}><ArrowLeft size={22} /></button> : <span className="brand-mark"><ShoppingCart size={21} strokeWidth={1.8} /></span>}<button className="wordmark" onClick={goHome} aria-label="Listed & Loaded home">{path !== '/' && <span className="brand-mark small"><ShoppingCart size={16} /></span>}Listed <span>&</span> Loaded</button><span className="header-pill">{isTrip ? 'IN STORE' : 'LET’S SHOP'}</span></header>
       <main ref={mainRef} className={`screen-content ${path === '/' ? 'home-screen' : ''}`} id="main" tabIndex={-1} aria-label={`${screenTitle} screen`}>{content}</main>
       <footer className="app-footer"><div className="pinned-actions">{footerActions()}</div>{nav()}</footer>
       {toast && <div className="toast" role="status" key={toast.id}><span>{toast.message}</span>{toast.undo && <button onClick={() => { toast.undo?.(); setToast(null); }}>Undo</button>}<button className="toast-close" aria-label="Dismiss notification" onClick={() => setToast(null)}><X size={16} /></button></div>}
