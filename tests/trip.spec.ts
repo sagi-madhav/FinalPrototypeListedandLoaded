@@ -101,8 +101,8 @@ test('editor, duplicate handling, unknown aisle, removal and undo, add mid-trip'
   await page.getByRole('button', { name: 'Get Started', exact: true }).click();
   await page.getByRole('button', { name: /Create List Create new shopping list/ }).click();
   await page.getByRole('button', { name: 'Create new list', exact: true }).click();
-  await page.getByRole('textbox', { name: 'Add a grocery item', exact: true }).fill('Milk');
-  await page.getByRole('button', { name: 'Add item', exact: true }).click();
+  await expect(page.locator('.item-row')).toHaveCount(16);
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await page.getByRole('textbox', { name: 'Add a grocery item', exact: true }).fill('milk');
   await page.getByRole('button', { name: 'Add item', exact: true }).click();
   await expect(page.getByRole('status')).toContainText('Already on your list');
@@ -112,13 +112,13 @@ test('editor, duplicate handling, unknown aisle, removal and undo, add mid-trip'
   await page.getByRole('button', { name: 'Remove Milk', exact: true }).click();
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await page.getByRole('button', { name: 'Save list', exact: true }).click();
-  await expect(page.locator('.item-row')).toHaveCount(2);
+  await expect(page.locator('.item-row')).toHaveCount(17);
   await page.getByRole('button', { name: 'Begin trip', exact: true }).click();
   await page.getByRole('button', { name: 'View full list', exact: true }).click();
-  await page.getByRole('textbox', { name: 'Search groceries', exact: true }).fill('Apples');
-  await page.getByRole('button', { name: 'Add “Apples”', exact: true }).click();
-  await expect(page.locator('.list-banner > span')).toHaveText('3');
-  await expect(page.getByRole('checkbox', { name: 'Apples', exact: true })).toBeVisible();
+  await page.getByRole('textbox', { name: 'Search groceries', exact: true }).fill('Honey');
+  await page.getByRole('button', { name: 'Add “Honey”', exact: true }).click();
+  await expect(page.locator('.list-banner > span')).toHaveText('18');
+  await expect(page.getByRole('checkbox', { name: 'Honey', exact: true })).toBeVisible();
 });
 
 test('scan is local and simulated, with an editable recognized result', async ({ page }) => {
