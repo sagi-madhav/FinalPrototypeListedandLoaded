@@ -206,7 +206,12 @@ export default function App() {
   };
   const finish = () => { setAutoplay(false); update(s => ({ ...s, trip: s.trip ? { ...s.trip, phase: 'complete' } : null }), 'finish_trip'); go('/trip/done'); };
   const finishHome = () => {
-    update(s => ({ ...s, trip: null, items: s.keepUnfound ? s.items.filter(i => i.status !== 'collected').map(i => ({ ...i, status: 'pending' as Status })) : [], listName: s.keepUnfound ? 'Next shopping trip' : 'New list' })); go('/');
+    update(s => {
+      const leftover = s.keepUnfound ? s.items.filter(i => i.status !== 'collected').map(i => ({ ...i, status: 'pending' as Status })) : [];
+      // Prototype: never leave an empty list behind — fall back to the premade 16-item list for the next run.
+      if (!leftover.length) return { ...s, trip: null, items: SEED_NAMES.map(n => createItem(n, undefined, s.corrections)), listName: 'Weekly groceries' };
+      return { ...s, trip: null, items: leftover, listName: 'Next shopping trip' };
+    }); go('/');
   };
   const row = (item: Item, mode: Parameters<typeof ItemRow>[0]['mode']) => <ItemRow key={item.id} item={item} mode={mode} onToggle={() => toggle(item)} onRemove={() => remove(item)} onMissing={() => { setSheet({ type: 'missing', itemId: item.id }); update(s => s, 'cant_find', item.name); }} onJump={() => isTrip ? jump(item.stopId, false) : showToast(`${item.name} · Aisle ${stopById(item.stopId).label}`)} onSelect={mode === 'review' ? () => { setSelectedMissing(item.id); go('/trip/missing'); } : mode === 'missing' ? () => setSelectedMissing(item.id) : undefined} selected={mode === 'missing' && selectedMissing === item.id} />;
   const filtered = (items: Item[]) => items.filter(i => normalize(i.name).includes(normalize(search)));
@@ -316,11 +321,10 @@ export default function App() {
     if (path.endsWith('/edit')) return <Action color="purple" onClick={() => state.items.length ? go('/list/weekly') : loadSample()}>{state.items.length ? 'Save list' : 'Create new list'}{!state.items.length && <Plus size={19} />}</Action>;
     if (path === '/list/weekly' || path === '/trip/preview' || path === '/map') return <>{!state.items.length && <p className="disabled-hint">Add at least one item.</p>}<Action forward disabled={!state.items.length} onClick={() => path === '/map' ? (update(s => ({ ...s, trip: { phase: 'preview', currentStopId: activeRoute(s.items)[0] ?? 'produce', visitedStopIds: [], lastView: 'aisle' } })), go('/trip/preview')) : begin()}>{path === '/map' ? 'Create route' : 'Begin trip'}</Action></>;
     if (stopMatch) {
-      if (mapView) return <Action color="purple" onClick={review}>End trip</Action>;
       const nextItems = next ? state.items.filter(i => i.stopId === next && (i.status === 'pending' || i.status === 'deferred')) : [];
       const laterOnly = !state.items.some(i => i.status === 'pending' && i.stopId !== currentId) && !!next && nextItems.every(i => i.status === 'deferred');
       const remainingHere = state.items.some(i => i.stopId === currentId && i.status === 'pending');
-      return <><Action color="green" onClick={() => go('/trip/list')}><List size={18} /> View full list</Action>{next && <button className={`next-stop ${laterOnly ? 'revisit' : ''}`} onClick={() => { update(s => ({ ...s, trip: s.trip ? { ...s.trip, visitedStopIds: [...new Set([...s.trip.visitedStopIds, currentId])] } : null, items: s.items.map(i => i.stopId === next && i.status === 'deferred' ? { ...i, status: 'pending' } : i) })); jump(next, mapView); }}><span><strong>{laterOnly ? 'REVISIT' : 'NEXT'}: Aisle {stopById(next).label}</strong><small>{nextItems.slice(0,2).map(i => i.name).join(', ')}{nextItems.length > 2 ? ` +${nextItems.length-2}` : ''}</small></span><ArrowRight size={21} /></button>}<Action color="purple" onClick={review}>{(!next || laterOnly) && !remainingHere ? 'All done!' : 'End trip'}</Action></>;
+      return <>{!mapView && <Action color="green" onClick={() => go('/trip/list')}><List size={18} /> View full list</Action>}{next && <button className={`next-stop ${laterOnly ? 'revisit' : ''}`} onClick={() => { update(s => ({ ...s, trip: s.trip ? { ...s.trip, visitedStopIds: [...new Set([...s.trip.visitedStopIds, currentId])] } : null, items: s.items.map(i => i.stopId === next && i.status === 'deferred' ? { ...i, status: 'pending' } : i) })); jump(next, mapView); }}><span><strong>{laterOnly ? 'REVISIT' : 'NEXT'}: Aisle {stopById(next).label}</strong><small>{nextItems.slice(0,2).map(i => i.name).join(', ')}{nextItems.length > 2 ? ` +${nextItems.length-2}` : ''}</small></span><ArrowRight size={21} /></button>}<Action color="purple" onClick={review}>{(!next || laterOnly) && !remainingHere ? 'All done!' : 'End trip'}</Action></>;
     }
     if (path === '/trip/list') return <Action color="purple" onClick={review}>End trip</Action>;
     if (path === '/trip/review') { const n = stats.total - stats.collected; return <><Action color="green" onClick={returnToMap}><MapIcon size={18} /> Return to map</Action><Action color="cyan" onClick={finish}>{n === 0 ? 'Finish trip' : n === 1 ? `Finish without ${[...missing, ...outOfStock][0]?.name}` : `Finish without ${n} items`}</Action></>; }
