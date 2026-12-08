@@ -1,16 +1,19 @@
 import { useId } from 'react';
 import { ArrowDownLeft, ArrowUpRight } from 'lucide-react';
-import { Item, activeRoute, stopById } from './model';
+import { Item, WALK_ORDER, activeRoute, stopById } from './model';
 import { MAP_ANCHORS, MAP_BLOCKS, lanePath, pathData, upcomingMapStops } from './mapGeometry';
 
-export default function StoreMap({ items, current, route = false, onJump, visited = [] }: { items: Item[]; current?: string; route?: boolean; onJump: (id: string) => void; visited?: string[] }) {
+export default function StoreMap({ items, current, route = false, onJump }: { items: Item[]; current?: string; route?: boolean; onJump: (id: string) => void; visited?: string[] }) {
   const markerId = useId().replace(/:/g, '');
   const active = activeRoute(items);
-  const upcoming = upcomingMapStops(items, current);
-  const past = [...new Set(visited)].filter(id => id !== current);
-  const completedLegs = current && past.length ? [...past, current].slice(1).map((id,i) => lanePath(past[i],id)) : [];
-  const sequence = [...(!current ? ['entrance'] : []), ...upcoming, 'checkout'];
-  const legs = sequence.slice(1).map((id,i) => ({ id, points: lanePath(sequence[i], id) }));
+  // During a trip the map shows one fixed, predetermined route (every aisle on the list, in walking order).
+  // Stop numbers never change; the green marker moves 1 → 2 → 3 … as you press NEXT.
+  const tripStops = current ? WALK_ORDER.filter(id => id === current || items.some(i => i.stopId === id)) : [];
+  const upcoming = current ? tripStops : upcomingMapStops(items);
+  const currentIndex = current ? tripStops.indexOf(current) : -1;
+  const sequence = ['entrance', ...upcoming, 'checkout'];
+  // Leg i ends at sequence[i + 1]; legs up to and including the one into the current stop are already walked.
+  const legs = sequence.slice(1).map((id,i) => ({ id, done: current ? i <= currentIndex : false, points: lanePath(sequence[i], id) }));
   const stopProps = (id: string) => ({
     role: 'button', tabIndex: 0,
     'aria-label': `Aisle ${stopById(id).label}, ${stopById(id).name}${active.includes(id) ? ', items remaining' : ', no remaining items'}`,
@@ -34,11 +37,10 @@ export default function StoreMap({ items, current, route = false, onJump, visite
         </g>;
       })}
       {route && <g fill="none" strokeLinecap="round" strokeLinejoin="round" pointerEvents="none">
-        {completedLegs.map((points,i) => <path key={`past-${i}`} d={pathData(points)} stroke="#B894BD" strokeWidth="2" />)}
-        {legs.map((leg,i) => <g key={`${leg.id}-${i}`}><path d={pathData(leg.points)} stroke="#FAFBF7" strokeWidth="7" /><path className="route-leg" data-from={sequence[i]} data-to={leg.id} d={pathData(leg.points)} stroke="var(--purple)" strokeWidth="2.5" strokeDasharray="4 5" markerEnd={leg.id === 'checkout' ? `url(#${markerId})` : undefined} /></g>)}
+        {legs.map((leg,i) => <g key={`${leg.id}-${i}`}><path d={pathData(leg.points)} stroke="#FAFBF7" strokeWidth="7" /><path className={`route-leg ${leg.done ? 'is-done' : ''}`} data-from={sequence[i]} data-to={leg.id} d={pathData(leg.points)} stroke={leg.done ? '#B894BD' : 'var(--purple)'} strokeWidth={leg.done ? 2 : 2.5} strokeDasharray={leg.done ? undefined : '4 5'} markerEnd={leg.id === 'checkout' ? `url(#${markerId})` : undefined} /></g>)}
       </g>}
-      {route && upcoming.map((id,i) => { const p = MAP_ANCHORS[id]; const now = id === current; return <g key={id} pointerEvents="none" className="route-stop-marker" data-stop={id}>
-        <circle cx={p.x} cy={p.y} r={now ? 10 : 8} fill={now ? 'var(--green)' : 'var(--purple)'} stroke="#FAFBF7" strokeWidth="2" />
+      {route && upcoming.map((id,i) => { const p = MAP_ANCHORS[id]; const now = id === current; const passed = current ? i < currentIndex : false; return <g key={id} pointerEvents="none" className="route-stop-marker" data-stop={id}>
+        <circle cx={p.x} cy={p.y} r={now ? 10 : 8} fill={now ? 'var(--green)' : passed ? '#B894BD' : 'var(--purple)'} stroke="#FAFBF7" strokeWidth="2" />
         <text x={p.x} y={p.y+4} className={`map-step ${now ? 'is-current' : ''}`}>{i+1}</text>
       </g>; })}
       {!route && <><path d="M80 326v-12m-4 4 4-4 4 4 M346 314v12m-4-4 4 4 4-4" fill="none" stroke="#69745C" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></>}
